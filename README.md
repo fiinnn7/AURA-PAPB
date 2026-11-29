@@ -79,7 +79,7 @@ Untuk login Kasir, masukkan `IDTOKO/username` pada kolom identitas. Jika hanya m
 | riwayat_hari_ini_owner.js | HistoryPage (Owner route) |
 
 ## Batasan yang masih perlu diketahui
-- Backend REST API memang belum ada, jadi seluruh operasi saat ini lokal di satu perangkat. Sinkronisasi antarperangkat belum tersedia.
+- Backend REST API masih belum ada, jadi seluruh operasi saat ini lokal di satu perangkat. Sinkronisasi antarperangkat belum tersedia.
 - Tampilan Compose sudah memakai warna, komponen, alur, dan struktur informasi AURA, tetapi belum dijamin pixel-perfect terhadap HTML prototype. Detail layout per halaman masih dapat disempurnakan.
 - Prediksi analisis merupakan estimasi sederhana dari data lokal, bukan model prediksi statistik/ML.
 - QRIS disimpan sebagai URI dokumen lokal menggunakan Android document picker; belum ada pembayaran QRIS/payment gateway.
