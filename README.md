@@ -1,108 +1,160 @@
-# AURA Android — Kotlin + Jetpack Compose + Room
+# AURA - Automated Updates & Retail Analytics
 
-Aplikasi Android native yang mengonversi prototype AURA HTML ke Kotlin. Runtime aplikasi tidak menggunakan WebView, HTML, atau JavaScript.
+AURA adalah aplikasi inventori dan analitik retail berbasis Android. Aplikasi Android dibangun dengan Kotlin dan Jetpack Compose, sedangkan layanan backend menggunakan Kotlin, Ktor, dan PostgreSQL.
 
-## Stack
-- Kotlin 2.2.10
-- Jetpack Compose + Material 3
-- Room / SQLite untuk penyimpanan lokal
-- Kotlin Coroutines + Flow
-- KSP untuk Room compiler
-- Version catalog `gradle/libs.versions.toml` disalin dari file yang diberikan.
+## Arsitektur dan teknologi
 
-## Cara membuka
-1. Ekstrak ZIP.
-2. Buka Android Studio dan pilih **Open** pada folder `AURA_Android`.
-3. Gunakan JDK 17 (atau JDK yang disyaratkan versi Android Gradle Plugin di Android Studio).
-4. Pastikan Android SDK Platform 36 terpasang.
-5. Lakukan Gradle Sync, lalu Run pada emulator/perangkat.
-6. Jika Android Studio meminta Gradle wrapper, gunakan distribusi Gradle 9.4.1 sesuai `gradle/wrapper/gradle-wrapper.properties`. File wrapper executable/JAR tidak disertakan oleh lingkungan pembuatan ini. Bila project dibuka tanpa wrapper, pilih distribusi Gradle lokal/unduh Gradle 9.4.1 pada Android Studio, lalu jalankan tugas `gradle wrapper` dari terminal Gradle yang sudah tersedia untuk menghasilkan `gradlew`, `gradlew.bat`, dan `gradle-wrapper.jar`.
-
-## Akun demo lokal
-Database akan diinisialisasi otomatis saat aplikasi pertama kali dijalankan.
-
-| Role | Identitas | Password |
+| Bagian | Teknologi | Peran |
 |---|---|---|
-| Owner | `owner@tokoberkah.com` | `123456` |
-| Kasir | `AB12CD34/siti.aminah` | `123456` |
-| Kasir | `AB12CD34/andi.pratama` | `123456` |
+| Android | Kotlin 2.2.10, Jetpack Compose, Material 3 | Antarmuka aplikasi Owner dan Kasir |
+| Navigasi dan state | Navigation Compose, ViewModel, Kotlin Coroutines/Flow | Navigasi, pengelolaan state, dan proses asinkron |
+| Cache lokal | Room / SQLite | Menyimpan salinan data agar dapat diamati UI secara reaktif |
+| Sesi | DataStore Preferences | Menyimpan token dan informasi sesi perangkat |
+| Komunikasi API | Retrofit + Gson | Mengirim request REST ke backend |
+| Backend | Kotlin, Ktor | Autentikasi dan layanan katalog, stok, penjualan, keuangan, dan analisis |
+| Database server | PostgreSQL, Exposed, HikariCP, Flyway | Penyimpanan utama dan migrasi skema database |
 
-Untuk login Kasir, masukkan `IDTOKO/username` pada kolom identitas. Jika hanya memasukkan username, aplikasi memakai ID toko demo yang tersimpan.
+**Alur data:** Android mengirim request melalui Retrofit ke REST API Ktor. Backend memvalidasi dan memproses data pada PostgreSQL. Respons API kemudian dipetakan dan disimpan ke cache Room untuk diamati oleh UI melalui Flow. Room adalah cache lokal; operasi tulis utama tetap memerlukan koneksi ke server.
 
-## Penyimpanan & aturan bisnis
-- Database lokal: `aura_local.db` (Room/SQLite).
-- Session disimpan lokal, sehingga sesi tetap ada setelah aplikasi dibuka ulang.
-- Satu instalasi lokal dirancang untuk satu workspace toko. Jika memilih registrasi baru dari prototype demo, data demo lokal akan dibersihkan dan diganti dengan workspace toko baru.
-- Password akun disimpan sebagai hash SHA-256, bukan teks biasa. Ini masih prototipe offline; autentikasi produksi sebaiknya menggunakan KDF password yang lebih kuat dan backend.
-- Transaksi memeriksa stok sebelum checkout, membuat nomor invoice, menyimpan detail item, mengurangi stok, menambah saldo, dan membuat stock movement dalam satu transaksi database.
-- Restock menambah stok, menyimpan catatan restock tersendiri, mengurangi saldo, dan menghitung HPP rata-rata tertimbang. Riwayat restock ditampilkan sebagai pembelian pada halaman Pengeluaran, tetapi tidak dihitung sebagai pengeluaran kustom rolling-window.
-- Penyesuaian stok mencatat selisih, alasan, kerugian stok, dan stock movement.
-- Prive mengurangi saldo tetapi dikecualikan dari pengeluaran untuk perhitungan laba.
-- Tambah modal menambah saldo tetapi dikecualikan dari omzet/laba.
-- Pembatalan transaksi Owner mengembalikan stok dan mengurangi saldo. Kasir hanya dapat mengajukan pembatalan dengan alasan.
-- Transaksi, restock, penyesuaian stok, pengeluaran, dan pemasukan dibatasi rolling window maksimal 5.000 entri per jenis catatan. Stock movements dan activity logs tidak dipangkas.
-- Data transaksi/keuangan bersifat append-only; tidak disediakan fitur edit nominal catatan yang sudah tersimpan.
+## Fitur aplikasi
 
-## Pemetaan 31 file layar HTML
-| Prototype | Implementasi Kotlin |
-|---|---|
-| welcome.js | WelcomePage |
-| login.js | LoginPage |
-| register_step1.js | RegisterOnePage |
-| register_step2.js | RegisterTwoPage |
-| dashboard.js | DashboardPage |
-| menu_manajemen.js | ManagementPage |
-| analisis.js | AnalysisPage |
-| profil.js | ProfilePage |
-| notifikasi.js | NotificationPage |
-| pengeluaran.js | CashRecordListPage (expense) |
-| catat_pengeluaran.js | ExpenseFormPage |
-| pemasukan.js | CashRecordListPage (income) |
-| catat_pemasukan.js | IncomeFormPage |
-| manajemen_barang.js | ProductListPage |
-| profil_barang.js | ProductDetailPage |
-| tambah_barang.js | ProductFormPage |
-| catat_restock.js | RestockPage |
-| penyesuaian_stok.js | AdjustmentPage |
-| pergerakan_stok.js | MovementPage |
-| supplier.js | SupplierPage |
-| riwayat_aktivitas.js | ActivityPage |
-| pengaturan.js | SettingsPage |
-| manajemen_akun_kasir.js | CashierAccountsPage |
-| metode_pembayaran.js | PaymentSettingsPage |
-| k1_beranda_kasir.js | CashierPage |
-| k2_catat_transaksi.js | CartPage |
-| k3_pembayaran.js | PaymentPage |
-| k4_transaksi_berhasil.js | SuccessPage |
-| k4_transaksi_berhasil_owner.js | SuccessPage (Owner route) |
-| riwayat_hari_ini.js | HistoryPage |
-| riwayat_hari_ini_owner.js | HistoryPage (Owner route) |
+### Owner
+- Registrasi toko dan login.
+- Dashboard ringkasan toko dan kondisi stok.
+- Manajemen barang, kategori, dan supplier.
+- Pencatatan restock dan penyesuaian stok.
+- Riwayat pergerakan stok.
+- Notifikasi stok menipis dan stok habis di dalam aplikasi.
+- Analisis penjualan, stok, dan keuangan.
+- Pencatatan pemasukan dan pengeluaran.
+- Pengelolaan akun Kasir, profil, dan pengaturan toko.
 
-## Batasan yang masih perlu diketahui
-- Backend REST API masih belum ada, jadi seluruh operasi saat ini lokal di satu perangkat. Sinkronisasi antarperangkat belum tersedia.
-- Tampilan Compose sudah memakai warna, komponen, alur, dan struktur informasi AURA, tetapi belum dijamin pixel-perfect terhadap HTML prototype. Detail layout per halaman masih dapat disempurnakan.
-- Prediksi analisis merupakan estimasi sederhana dari data lokal, bukan model prediksi statistik/ML.
-- QRIS disimpan sebagai URI dokumen lokal menggunakan Android document picker; belum ada pembayaran QRIS/payment gateway.
-- Nomor invoice demo dibuat lokal. Untuk penggunaan multi-device nanti, nomor invoice harus digenerate backend agar unik global.
-- Build Gradle belum dapat dijalankan di lingkungan pembuat file karena Android SDK/Gradle tidak tersedia. Lakukan Sync dan Build di Android Studio; jika muncul error, kirimkan Build Output agar dapat diperbaiki berdasarkan error aktual.
+### Kasir
+- Login menggunakan akun Kasir yang dibuat oleh Owner.
+- Melihat katalog barang dan ketersediaan stok.
+- Menambahkan barang ke keranjang dan melakukan checkout.
+- Memilih metode pembayaran yang tersedia.
+- Melihat hasil dan riwayat transaksi.
+- Mengajukan pembatalan transaksi kepada Owner jika fitur tersebut tersedia pada alur akun.
 
-## Struktur kode
-- `data/AuraDatabase.kt`: Entity, DAO, Room database.
-- `data/AuraRepository.kt`: seed demo, autentikasi lokal, transaksi atomik, stok, saldo, supplier, akun, audit, notifikasi, dan rolling window.
-- Database menggunakan satu workspace toko per instalasi; registrasi baru menghapus workspace demo yang sudah disediakan.
-- `ui/AuraViewModel.kt`: state Flow dan operasi UI.
-- `ui/AuraApp.kt`: seluruh layar Compose dan navigasi.
-- `MainActivity.kt`: entry point.
+## Struktur direktori
 
+```text
+AURA-PAPB-master/
+├── app/                         # Aplikasi Android
+│   └── src/main/java/com/aura/app/
+│       ├── core/                # Model, enum, formatter, dan logika domain
+│       ├── data/
+│       │   ├── local/           # Room database, DAO, dan entity
+│       │   ├── preferences/     # Penyimpanan sesi DataStore
+│       │   ├── remote/          # Retrofit, API service, DTO, dan datasource
+│       │   └── repository/      # Repository aplikasi
+│       ├── navigation/          # Rute dan navigasi Compose
+│       └── ui/                  # ViewModel, komponen, dan screen Compose
+├── server/                      # Backend Ktor dan PostgreSQL
+│   └── src/main/
+│       ├── kotlin/com/aura/server/
+│       │   ├── auth/            # Autentikasi dan JWT
+│       │   ├── catalog/         # Barang, kategori, supplier, file
+│       │   ├── stock/           # Restock, penyesuaian, notifikasi stok
+│       │   ├── sales/           # Transaksi penjualan
+│       │   ├── finance/         # Pemasukan dan pengeluaran
+│       │   ├── analysis/        # Perhitungan analitik
+│       │   ├── db/              # Koneksi dan tabel database
+│       │   └── routes/          # Endpoint REST API
+│       └── resources/db/migration/ # Migrasi Flyway
+└── README.md
+```
 
-## Checklist uji manual yang disarankan
-1. Login Owner dengan akun demo.
-2. Tambah barang, edit barang, arsipkan barang.
-3. Catat restock dan pastikan stok, HPP, saldo, pengeluaran, serta stock movement berubah.
-4. Catat penyesuaian stok dengan alasan Rusak/Hilang/Kadaluarsa dan periksa nilai kerugian.
-5. Login Kasir, tambah barang ke keranjang, coba kuantitas melebihi stok, lalu checkout.
-6. Periksa invoice, transaksi, item transaksi, stok, saldo, dan stock movement.
-7. Ajukan pembatalan dari Kasir; login Owner dan batalkan dengan alasan; periksa stok serta saldo kembali.
-8. Catat pengeluaran biasa dan prive; catat pemasukan biasa dan modal; periksa saldo dan analisis.
-9. Tambah/edit/nonaktifkan akun Kasir, tambah/edit/hapus supplier.
-10. Tutup dan buka kembali aplikasi; periksa session dan data lokal tetap tersimpan.
+## Persyaratan
+
+- Android Studio versi yang mendukung Android Gradle Plugin 9.3.3.
+- JDK 17 atau versi yang diwajibkan oleh Android Studio/AGP yang digunakan.
+- Android SDK Platform 37.
+- Gradle Wrapper yang disertakan pada project.
+- PostgreSQL untuk menjalankan backend.
+- JDK 21 untuk menjalankan backend (target JVM server adalah Java 21).
+
+## Menjalankan backend
+
+1. Pasang PostgreSQL dan jalankan servicenya.
+2. Buat database, misalnya `aura_dev`.
+3. Buka terminal pada folder `server`.
+4. Atur environment variable untuk sesi terminal. Contoh PowerShell:
+
+```powershell
+$env:PORT = "8080"
+$env:DATABASE_URL = "jdbc:postgresql://localhost:5432/aura_dev?user=postgres&password=GANTI_PASSWORD&sslmode=disable"
+$env:JWT_SECRET = "ganti-dengan-secret-acak-minimal-32-karakter"
+$env:UPLOAD_DIR = ".\var\uploads"
+```
+
+5. Jalankan test dan server:
+
+```powershell
+.\gradlew.bat test
+.\gradlew.bat run
+```
+
+6. Periksa endpoint kesehatan server melalui `http://localhost:8080/health`. Respons yang diharapkan adalah HTTP 200 dengan status `ok`.
+
+Backend menjalankan migrasi Flyway saat startup. Server akan gagal memulai jika koneksi PostgreSQL atau migrasi gagal. Detail konfigurasi deployment juga tersedia di [`server/README.md`](server/README.md).
+
+## Menjalankan aplikasi Android
+
+1. Pastikan backend dan PostgreSQL sudah berjalan.
+2. Buka Android Studio.
+3. Pilih **Open**, lalu pilih folder project `AURA-PAPB-master` (folder yang berisi `settings.gradle.kts`).
+4. Tunggu Gradle Sync selesai.
+5. Pastikan alamat API sesuai dengan perangkat yang digunakan.
+6. Jalankan konfigurasi aplikasi `app` pada emulator atau perangkat Android.
+
+### Konfigurasi alamat API
+
+Alamat API dibaca dari `BuildConfig.BASE_URL` dan dapat diubah melalui `local.properties` pada root project Android:
+
+```properties
+aura.baseUrl.debug=http://10.0.2.2:8080/api/v1/
+aura.baseUrl.release=https://sweet-solace-production-3107d49d.up.railway.app/api/v1/
+```
+
+- `10.0.2.2` digunakan oleh Android Emulator untuk mengakses `localhost` komputer host.
+- Jika menggunakan perangkat fisik, ganti alamat debug dengan alamat IP komputer pada jaringan lokal, misalnya `http://192.168.x.x:8080/api/v1/`.
+- Pastikan perangkat dan komputer dapat saling terhubung serta firewall mengizinkan koneksi ke port backend.
+- Jangan menaruh kredensial database atau `JWT_SECRET` di `local.properties` Android atau file yang di-commit.
+
+### Akun pengguna
+
+Tidak ada kredensial demo tetap yang dijamin oleh source project ini. Buat akun Owner melalui alur registrasi pada aplikasi. Setelah berhasil masuk, Owner dapat membuat akun Kasir melalui menu manajemen akun Kasir.
+
+## Penyimpanan dan perilaku koneksi
+
+- PostgreSQL pada backend merupakan penyimpanan utama data aplikasi.
+- Room menyimpan cache lokal untuk data yang ditampilkan pada antarmuka.
+- DataStore Preferences menyimpan token dan metadata sesi pada perangkat.
+- Request API menggunakan Retrofit. Endpoint yang memerlukan autentikasi mengirim token melalui mekanisme interceptor.
+- Operasi yang mengubah data memerlukan koneksi internet dan server yang dapat dijangkau. Cache Room bukan antrean sinkronisasi offline.
+- Notifikasi stok ditampilkan melalui fitur notifikasi di dalam aplikasi; jangan menganggapnya sebagai push notification sistem operasi kecuali layanan push terpisah telah ditambahkan.
+
+## Pengujian yang disarankan
+
+1. Jalankan backend dan pastikan `/health` merespons HTTP 200.
+2. Registrasikan Owner dan lakukan login.
+3. Tambahkan barang, kategori, dan supplier.
+4. Lakukan restock dan periksa stok serta riwayat pergerakan.
+5. Lakukan penyesuaian stok dan periksa hasil validasinya.
+6. Login sebagai Kasir, buat transaksi, lalu periksa invoice, stok, dan riwayat.
+7. Periksa notifikasi saat stok mencapai batas minimum atau habis.
+8. Periksa analisis penjualan, stok, dan keuangan.
+9. Uji pengelolaan akun Kasir dan sesi login.
+10. Putuskan koneksi internet untuk memastikan aplikasi menampilkan penanganan kegagalan koneksi sesuai implementasi.
+
+Jalankan test backend dari folder `server` menggunakan `.\gradlew.bat test`. Pengujian manual pada emulator/perangkat tetap diperlukan untuk memeriksa integrasi aplikasi Android dengan backend.
+
+## Catatan konfigurasi dan keamanan
+
+- Isi `DATABASE_URL`, `JWT_SECRET`, dan `UPLOAD_DIR` melalui environment variable pada lingkungan backend.
+- `JWT_SECRET` wajib memiliki minimal 32 karakter.
+- Jangan commit password database, secret JWT, token, atau file konfigurasi rahasia.
+- URL release bawaan merupakan konfigurasi pada project saat ini. Pastikan endpoint tersebut masih aktif dan sesuai lingkungan deployment sebelum distribusi.
+- Perubahan skema PostgreSQL harus dibuat sebagai migrasi Flyway baru.
