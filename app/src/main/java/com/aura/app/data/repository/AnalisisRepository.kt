@@ -37,8 +37,15 @@ class AnalisisRepository(
     fun cachedTrend(periode: String, arah: String): TrenDetailResponseDto? = trendCache["$periode|$arah"]
     fun cachedCorrelation(periode: String): KorelasiDetailResponseDto? = correlationCache[periode]
 
-    suspend fun getRingkasan(periode: String): AnalisisRingkasanResponseDto {
-        val data = unwrap(api.getRingkasan(periode))
+    suspend fun getRingkasan(periode: String, refresh: Boolean = true): AnalisisRingkasanResponseDto {
+        if (refresh) {
+            movementCache.clear()
+            runwayCache.clear()
+            proportionCache.clear()
+            trendCache.clear()
+            correlationCache.clear()
+        }
+        val data = unwrap(api.getRingkasan(periode, refresh))
         overviewCache[periode] = data
         return data
     }

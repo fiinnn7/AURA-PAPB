@@ -184,6 +184,73 @@ class KasirViewModel(
         }
     }
 
+    fun aturJumlah(barang: BarangEntity, jumlahBaru: Int) {
+        if (permintaanTransaksiTertunda != null) {
+            pesan(R.string.kasir_checkout_retry_before_edit)
+            return
+        }
+        if (barang.status != StatusBarang.AKTIF || barang.stokSaatIni <= 0) {
+            pesan(R.string.kasir_stock_unavailable)
+            return
+        }
+        val maxStock = barang.stokSaatIni.coerceAtLeast(0)
+        if (jumlahBaru > maxStock) {
+            pesan(R.string.kasir_quantity_exceeds_stock)
+        }
+        val clamped = jumlahBaru.coerceIn(0, maxStock)
+        _uiState.update { state ->
+            val index = state.keranjang.indexOfFirst { it.barangId == barang.id }
+            when {
+                clamped <= 0 -> state.copy(keranjang = state.keranjang.filterNot { it.barangId == barang.id })
+                index < 0 -> state.copy(
+                    keranjang = state.keranjang + BarisKeranjang(
+                        barangId = barang.id,
+                        namaBarang = barang.nama,
+                        satuan = barang.satuan,
+                        hargaJual = barang.hargaJual,
+                        stokSaatDipilih = maxStock,
+                        jumlah = clamped,
+                    ),
+                )
+                else -> {
+                    val current = state.keranjang[index]
+                    state.copy(
+                        keranjang = state.keranjang.toMutableList().apply {
+                            this[index] = current.copy(stokSaatDipilih = maxStock, jumlah = clamped)
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun aturJumlahKeranjang(barangId: String, jumlahBaru: Int) {
+        if (permintaanTransaksiTertunda != null) {
+            pesan(R.string.kasir_checkout_retry_before_edit)
+            return
+        }
+        val current = _uiState.value.keranjang.firstOrNull { it.barangId == barangId } ?: return
+        val maxStock = current.stokSaatDipilih.coerceAtLeast(0)
+        if (jumlahBaru > maxStock) {
+            pesan(R.string.kasir_quantity_exceeds_stock)
+        }
+        val clamped = jumlahBaru.coerceIn(0, maxStock)
+        _uiState.update { state ->
+            val index = state.keranjang.indexOfFirst { it.barangId == barangId }
+            if (index < 0) return@update state
+            if (clamped <= 0) {
+                state.copy(keranjang = state.keranjang.filterNot { it.barangId == barangId })
+            } else {
+                val stateCurrent = state.keranjang[index]
+                state.copy(
+                    keranjang = state.keranjang.toMutableList().apply {
+                        this[index] = stateCurrent.copy(jumlah = clamped)
+                    },
+                )
+            }
+        }
+    }
+
     fun kosongkanKeranjang() {
         if (permintaanTransaksiTertunda != null) return
         _uiState.update { it.copy(keranjang = emptyList()) }
@@ -285,6 +352,10 @@ class KasirViewModel(
         if (pendingRequest == null) {
             if (cart.isEmpty()) {
                 pesan(R.string.kasir_cart_required)
+                return
+            }
+            if (cart.any { it.jumlah <= 0 || it.jumlah > it.stokSaatDipilih }) {
+                pesan(R.string.kasir_quantity_exceeds_stock)
                 return
             }
             if (metode == MetodePembayaran.TUNAI && uangDiterima < totalKeranjang(cart)) {

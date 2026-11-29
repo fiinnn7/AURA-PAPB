@@ -213,8 +213,13 @@ class KeuanganViewModel(
         val idToko = _uiState.value.idToko ?: return
         val form = _uiState.value.formPengeluaran
         val nominal = form.nominal.toLongOrNull() ?: 0L
+        val saldoTersedia = _uiState.value.toko?.saldoKumulatif
         if (form.judul.isBlank() || nominal <= 0 || form.jenisBiaya !in setOf("LISTRIK", "SEWA", "GAJI", "LAINNYA")) {
             pesan("Lengkapi judul, jenis biaya, dan nominal Pengeluaran yang valid.")
+            return
+        }
+        if (saldoTersedia != null && nominal > saldoTersedia) {
+            pesan("Nominal pengeluaran tidak boleh melebihi saldo toko saat ini.")
             return
         }
         jalankanSimpan(

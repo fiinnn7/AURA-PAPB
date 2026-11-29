@@ -26,11 +26,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,10 +43,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aura.app.R
@@ -72,6 +83,7 @@ internal fun CashierScreen(
     loadFile: (String) -> Unit,
     add: (BarangEntity) -> Unit,
     decrement: (BarangEntity) -> Unit,
+    setQuantity: (BarangEntity, Int) -> Unit,
     cart: () -> Unit,
     history: () -> Unit,
     avatar: () -> Unit,
@@ -175,25 +187,11 @@ internal fun CashierScreen(
                             )
                         }
                         if (!habis) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (qtyInCart > 0) PressedSoft else Soft)
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (qtyInCart > 0) Red else Color(0xFFE0D5D3),
-                                        shape = RoundedCornerShape(10.dp),
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = qtyInCart.toString(),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (qtyInCart > 0) Red else Muted,
-                                )
-                            }
+                            EditableQuantityPointer(
+                                qtyInCart = qtyInCart,
+                                maxStock = maxStock,
+                                onQuantityChange = { newQty -> setQuantity(barang, newQty) },
+                            )
                         }
                     }
 
@@ -236,6 +234,86 @@ internal fun CashierScreen(
             }
         }
     }
+}
+
+@Composable
+private fun EditableQuantityPointer(
+    qtyInCart: Int,
+    maxStock: Int,
+    onQuantityChange: (Int) -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    var isFocused by remember { mutableStateOf(false) }
+    var textValue by remember { mutableStateOf(qtyInCart.toString()) }
+
+    LaunchedEffect(qtyInCart, isFocused) {
+        if (!isFocused) {
+            textValue = qtyInCart.toString()
+        }
+    }
+
+    BasicTextField(
+        value = textValue,
+        onValueChange = { raw ->
+            val digits = raw.filter(Char::isDigit).take(6)
+            if (digits.isEmpty()) {
+                textValue = ""
+                onQuantityChange(0)
+            } else {
+                val parsed = digits.toIntOrNull() ?: 0
+                val clamped = parsed.coerceIn(0, maxStock)
+                textValue = clamped.toString()
+                onQuantityChange(clamped)
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(
+            onDone = { focusManager.clearFocus() },
+        ),
+        cursorBrush = SolidColor(Red),
+        textStyle = TextStyle(
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (qtyInCart > 0 || isFocused) Red else Muted,
+            textAlign = TextAlign.Center,
+        ),
+        modifier = Modifier
+            .width(46.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (qtyInCart > 0 || isFocused) PressedSoft else Soft)
+            .border(
+                width = if (isFocused) 1.5.dp else 1.dp,
+                color = if (qtyInCart > 0 || isFocused) Red else Color(0xFFE0D5D3),
+                shape = RoundedCornerShape(10.dp),
+            )
+            .onFocusChanged { state ->
+                isFocused = state.isFocused
+                if (state.isFocused && textValue == "0") {
+                    textValue = ""
+                } else if (!state.isFocused && textValue.isEmpty()) {
+                    textValue = qtyInCart.toString()
+                }
+            }
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        decorationBox = { innerTextField ->
+            Box(contentAlignment = Alignment.Center) {
+                if (textValue.isEmpty()) {
+                    Text(
+                        text = "0",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Muted.copy(alpha = 0.5f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                innerTextField()
+            }
+        },
+    )
 }
 
 @Composable

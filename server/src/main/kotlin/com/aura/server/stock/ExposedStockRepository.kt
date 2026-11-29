@@ -64,6 +64,9 @@ internal class ExposedStockRepository : StockRepository {
         if (input.jumlahMasuk > Int.MAX_VALUE - oldStock) {
             invalid("STOK_TIDAK_VALID", "Jumlah Restock melebihi batas stok.")
         }
+        if (input.totalDibayar > startingBalance) {
+            invalid("SALDO_TIDAK_CUKUP", "Total dibayar melebihi saldo toko saat ini (Rp $startingBalance).")
+        }
         val unitPrice = try {
             HppCalculator.hargaPerItem(input.totalDibayar, input.jumlahMasuk)
         } catch (_: ArithmeticException) {

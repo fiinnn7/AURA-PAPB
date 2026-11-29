@@ -52,6 +52,9 @@ internal class ExposedFinanceRepository : FinanceRepository {
                 ?: error("Respons Pengeluaran idempoten tidak tersedia.")
         }
         ensureFile(account.idToko, input.buktiFileId)
+        if (input.nominal > balance) {
+            invalid("SALDO_TIDAK_CUKUP", "Nominal pengeluaran melebihi saldo toko saat ini (Rp $balance).")
+        }
         val now = System.currentTimeMillis()
         val newBalance = try {
             Math.subtractExact(balance, input.nominal)

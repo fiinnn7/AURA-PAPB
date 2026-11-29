@@ -17,40 +17,46 @@ internal fun Route.analysisRoutes(auth: AuthComponents, analysis: AnalysisCompon
             get("/ringkasan") {
                 val account = call.authenticatedAccount(auth)
                 val periode = call.request.queryParameters["periode"]
-                val response = withContext(Dispatchers.IO) { analysis.service.overview(account, periode) }
+                val refresh = call.request.queryParameters["refresh"]?.toBoolean() == true
+                val response = withContext(Dispatchers.IO) { analysis.service.overview(account, periode, refresh) }
                 call.respond(response)
             }
             get("/pergerakan") {
                 val account = call.authenticatedAccount(auth)
                 val periode = call.request.queryParameters["periode"]
                 val jenis = call.request.queryParameters["jenis"]
-                val response = withContext(Dispatchers.IO) { analysis.service.movement(account, periode, jenis) }
+                val refresh = call.request.queryParameters["refresh"]?.toBoolean() == true
+                val response = withContext(Dispatchers.IO) { analysis.service.movement(account, periode, jenis, refresh) }
                 call.respond(response)
             }
             get("/umur-stok") {
                 val account = call.authenticatedAccount(auth)
                 val periode = call.request.queryParameters["periode"]
-                val response = withContext(Dispatchers.IO) { analysis.service.stockRunway(account, periode) }
+                val refresh = call.request.queryParameters["refresh"]?.toBoolean() == true
+                val response = withContext(Dispatchers.IO) { analysis.service.stockRunway(account, periode, refresh) }
                 call.respond(response)
             }
             get("/proporsi") {
                 val account = call.authenticatedAccount(auth)
                 val periode = call.request.queryParameters["periode"]
                 val jenis = call.request.queryParameters["jenis"]
-                val response = withContext(Dispatchers.IO) { analysis.service.proportion(account, periode, jenis) }
+                val refresh = call.request.queryParameters["refresh"]?.toBoolean() == true
+                val response = withContext(Dispatchers.IO) { analysis.service.proportion(account, periode, jenis, refresh) }
                 call.respond(response)
             }
             get("/tren") {
                 val account = call.authenticatedAccount(auth)
                 val periode = call.request.queryParameters["periode"]
                 val arah = call.request.queryParameters["arah"]
-                val response = withContext(Dispatchers.IO) { analysis.service.trend(account, periode, arah) }
+                val refresh = call.request.queryParameters["refresh"]?.toBoolean() == true
+                val response = withContext(Dispatchers.IO) { analysis.service.trend(account, periode, arah, refresh) }
                 call.respond(response)
             }
             get("/korelasi") {
                 val account = call.authenticatedAccount(auth)
                 val periode = call.request.queryParameters["periode"]
-                val response = withContext(Dispatchers.IO) { analysis.service.correlations(account, periode) }
+                val refresh = call.request.queryParameters["refresh"]?.toBoolean() == true
+                val response = withContext(Dispatchers.IO) { analysis.service.correlations(account, periode, refresh) }
                 call.respond(response)
             }
         }

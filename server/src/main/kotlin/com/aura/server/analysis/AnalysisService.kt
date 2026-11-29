@@ -15,17 +15,17 @@ internal class AnalysisService(
     private data class CachedDataset(val fetchedAtMs: Long, val dataset: StoreAnalysisDataset)
 
     private val cache = ConcurrentHashMap<String, CachedDataset>()
-    private val cacheTtlMs = 5 * 60_000L
+    private val cacheTtlMs = 0L
 
-    fun overview(account: Akun, rawPeriode: String?): AnalisisRingkasanResponse {
+    fun overview(account: Akun, rawPeriode: String?, refresh: Boolean = false): AnalisisRingkasanResponse {
         requireOwner(account)
         val periode = parsePeriode(rawPeriode)
         val nowMs = clockMs()
-        val dataset = getDataset(account.idToko, nowMs)
+        val dataset = getDataset(account.idToko, nowMs, refresh)
         return AnalysisCalculator.computeOverview(dataset, periode, nowMs)
     }
 
-    fun movement(account: Akun, rawPeriode: String?, rawJenis: String?): PergerakanDetailResponse {
+    fun movement(account: Akun, rawPeriode: String?, rawJenis: String?, refresh: Boolean = false): PergerakanDetailResponse {
         requireOwner(account)
         val periode = parsePeriode(rawPeriode)
         val jenis = when (rawJenis?.trim()?.lowercase()) {
@@ -34,7 +34,7 @@ internal class AnalysisService(
             else -> throw ApiException(HttpStatusCode.BadRequest, "JENIS_TIDAK_VALID", "Jenis harus fast atau slow.")
         }
         val nowMs = clockMs()
-        val dataset = getDataset(account.idToko, nowMs)
+        val dataset = getDataset(account.idToko, nowMs, refresh)
         val range = AnalysisCalculator.computeRange(periode, nowMs)
         val result = AnalysisCalculator.computeMovement(dataset, periode, range, nowMs)
         val nowIso = Instant.ofEpochMilli(nowMs).atZone(AnalysisCalculator.WIB).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
@@ -48,11 +48,11 @@ internal class AnalysisService(
         )
     }
 
-    fun stockRunway(account: Akun, rawPeriode: String?): UmurStokDetailResponse {
+    fun stockRunway(account: Akun, rawPeriode: String?, refresh: Boolean = false): UmurStokDetailResponse {
         requireOwner(account)
         val periode = parsePeriode(rawPeriode)
         val nowMs = clockMs()
-        val dataset = getDataset(account.idToko, nowMs)
+        val dataset = getDataset(account.idToko, nowMs, refresh)
         val range = AnalysisCalculator.computeRange(periode, nowMs)
         val nowIso = Instant.ofEpochMilli(nowMs).atZone(AnalysisCalculator.WIB).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
         return UmurStokDetailResponse(
@@ -62,7 +62,7 @@ internal class AnalysisService(
         )
     }
 
-    fun proportion(account: Akun, rawPeriode: String?, rawJenis: String?): ProporsiDetailResponse {
+    fun proportion(account: Akun, rawPeriode: String?, rawJenis: String?, refresh: Boolean = false): ProporsiDetailResponse {
         requireOwner(account)
         val periode = parsePeriode(rawPeriode)
         val jenis = when (rawJenis?.trim()?.lowercase()) {
@@ -71,7 +71,7 @@ internal class AnalysisService(
             else -> throw ApiException(HttpStatusCode.BadRequest, "JENIS_TIDAK_VALID", "Jenis harus profit atau pengeluaran.")
         }
         val nowMs = clockMs()
-        val dataset = getDataset(account.idToko, nowMs)
+        val dataset = getDataset(account.idToko, nowMs, refresh)
         val range = AnalysisCalculator.computeRange(periode, nowMs)
         val nowIso = Instant.ofEpochMilli(nowMs).atZone(AnalysisCalculator.WIB).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
         val items = if (jenis == "profit") {
@@ -93,7 +93,7 @@ internal class AnalysisService(
         )
     }
 
-    fun trend(account: Akun, rawPeriode: String?, rawArah: String?): TrenDetailResponse {
+    fun trend(account: Akun, rawPeriode: String?, rawArah: String?, refresh: Boolean = false): TrenDetailResponse {
         requireOwner(account)
         val periode = parsePeriode(rawPeriode)
         val arah = when (rawArah?.trim()?.lowercase()) {
@@ -102,7 +102,7 @@ internal class AnalysisService(
             else -> throw ApiException(HttpStatusCode.BadRequest, "ARAH_TIDAK_VALID", "Arah harus naik atau turun.")
         }
         val nowMs = clockMs()
-        val dataset = getDataset(account.idToko, nowMs)
+        val dataset = getDataset(account.idToko, nowMs, refresh)
         val items = AnalysisCalculator.computeTrends(dataset, periode, nowMs).filter { it.arah == arah }
         val nowIso = Instant.ofEpochMilli(nowMs).atZone(AnalysisCalculator.WIB).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
         val keterangan = if (periode == AnalisisPeriode.MINGGUAN) {
@@ -119,11 +119,11 @@ internal class AnalysisService(
         )
     }
 
-    fun correlations(account: Akun, rawPeriode: String?): KorelasiDetailResponse {
+    fun correlations(account: Akun, rawPeriode: String?, refresh: Boolean = false): KorelasiDetailResponse {
         requireOwner(account)
         val periode = parsePeriode(rawPeriode)
         val nowMs = clockMs()
-        val dataset = getDataset(account.idToko, nowMs)
+        val dataset = getDataset(account.idToko, nowMs, refresh)
         val range = AnalysisCalculator.computeRange(periode, nowMs)
         return AnalysisCalculator.computeCorrelations(dataset, periode, range, nowMs)
     }
@@ -132,10 +132,12 @@ internal class AnalysisService(
         cache.remove(idToko)
     }
 
-    private fun getDataset(idToko: String, nowMs: Long): StoreAnalysisDataset {
-        val cached = cache[idToko]
-        if (cached != null && nowMs - cached.fetchedAtMs < cacheTtlMs) {
-            return cached.dataset
+    private fun getDataset(idToko: String, nowMs: Long, refresh: Boolean = false): StoreAnalysisDataset {
+        if (!refresh && cacheTtlMs > 0L) {
+            val cached = cache[idToko]
+            if (cached != null && nowMs - cached.fetchedAtMs < cacheTtlMs) {
+                return cached.dataset
+            }
         }
         val sinceMs = nowMs - 65L * 86_400_000L
         val fresh = repository.loadStoreDataset(idToko, sinceMs)

@@ -60,6 +60,22 @@ internal fun ExpenseFormScreen(
             }
         }
         Input(stringResource(R.string.finance_amount_label), form.nominal, onAmountChange, number = true)
+        val currentBalance = uiState.toko?.saldoKumulatif
+        val nominalInput = form.nominal.toLongOrNull() ?: 0L
+        val exceedsBalance = currentBalance != null && nominalInput > currentBalance
+        if (currentBalance != null) {
+            Text(
+                text = "Saldo toko tersedia: ${com.aura.app.core.format.RupiahFormatter.format(currentBalance)}",
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            )
+        }
+        if (exceedsBalance) {
+            Text(
+                text = "Nominal pengeluaran tidak boleh melebihi saldo toko saat ini (${com.aura.app.core.format.RupiahFormatter.format(currentBalance ?: 0L)}).",
+                color = com.aura.app.ui.theme.Red,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            )
+        }
         Input(stringResource(R.string.finance_note_label), form.catatan, onNoteChange)
         Spacer(Modifier.height(4.dp))
         androidx.compose.material3.OutlinedButton(onClick = { picker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }, enabled = !uiState.isUploadingFile) {
@@ -76,7 +92,7 @@ internal fun ExpenseFormScreen(
             stringResource(R.string.finance_save_expense),
             onSave,
             enabled = !uiState.isSaving && !uiState.isUploadingFile &&
-                form.judul.isNotBlank() && (form.nominal.toLongOrNull() ?: 0L) > 0,
+                form.judul.isNotBlank() && nominalInput > 0 && !exceedsBalance,
         )
         Secondary(stringResource(R.string.action_cancel), onBack)
     }

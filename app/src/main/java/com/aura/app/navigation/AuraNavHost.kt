@@ -407,6 +407,8 @@ fun AuraNavHost(
     LaunchedEffect(route, sesiAktif?.idToko) {
         if (route in setOf(
                 Routes.PENGELUARAN,
+                Routes.CATAT_PENGELUARAN,
+                Routes.CATAT_RESTOCK,
                 Routes.PEMASUKAN,
                 Routes.METODE_PEMBAYARAN,
                 Routes.PENGATURAN_TOKO,
@@ -1019,6 +1021,7 @@ fun AuraNavHost(
                             products = katalogState.barang.filter { it.barang.status == com.aura.app.core.model.StatusBarang.AKTIF },
                             suppliers = katalogState.supplier,
                             initialProductId = selectedProductId,
+                            currentBalance = keuanganState.toko?.saldoKumulatif,
                             saving = katalogState.isSaving,
                             creatingSupplier = katalogState.isSavingSupplier,
                             save = katalogVm::catatRestock,
@@ -1195,6 +1198,7 @@ fun AuraNavHost(
                             loadFile = katalogVm::muatFile,
                             add = kasirVm::tambahBarang,
                             decrement = { kasirVm.ubahJumlah(it.id, -1) },
+                            setQuantity = kasirVm::aturJumlah,
                             cart = { go(Routes.K2_CATAT_TRANSAKSI) },
                             history = { go(Routes.RIWAYAT_HARI_INI) },
                             avatar = { showAvatar = true },
@@ -1203,6 +1207,7 @@ fun AuraNavHost(
                     Routes.K2_CATAT_TRANSAKSI -> CartScreen(
                         cart = kasirState.keranjang,
                         change = kasirVm::ubahJumlah,
+                        setQuantity = kasirVm::aturJumlahKeranjang,
                         pay = { go(Routes.K3_PEMBAYARAN) },
                         back = { back() },
                     )

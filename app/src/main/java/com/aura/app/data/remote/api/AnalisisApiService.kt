@@ -14,6 +14,7 @@ interface AnalisisApiService {
     @GET("analisis/ringkasan")
     suspend fun getRingkasan(
         @Query("periode") periode: String,
+        @Query("refresh") refresh: Boolean = true,
     ): Response<AnalisisRingkasanResponseDto>
 
     @GET("analisis/pergerakan")

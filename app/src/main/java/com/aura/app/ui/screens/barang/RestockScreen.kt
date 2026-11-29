@@ -44,6 +44,7 @@ internal fun RestockScreen(
     products: List<BarangTampilan>,
     suppliers: List<SupplierEntity>,
     initialProductId: String?,
+    currentBalance: Long?,
     saving: Boolean,
     creatingSupplier: Boolean,
     save: (String, String, Int, Long, String) -> Unit,
@@ -65,6 +66,7 @@ internal fun RestockScreen(
     var supplierExpanded by remember { mutableStateOf(false) }
     val quantity = quantityText.toIntOrNull() ?: 0
     val total = totalText.toLongOrNull() ?: -1L
+    val exceedsBalance = currentBalance != null && total >= 0 && total > currentBalance
     val unitPrice = if (quantity > 0 && total >= 0) {
         BigDecimal.valueOf(total).divide(BigDecimal.valueOf(quantity.toLong()), 0, RoundingMode.HALF_UP).longValueExact()
     } else {
@@ -156,6 +158,19 @@ internal fun RestockScreen(
         }
         Input(stringResource(R.string.restock_quantity), quantityText, { quantityText = it }, number = true)
         Input(stringResource(R.string.restock_total_paid), totalText, { totalText = it }, number = true)
+        if (currentBalance != null) {
+            Text(
+                text = "Saldo toko tersedia: ${RupiahFormatter.format(currentBalance)}",
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        if (exceedsBalance) {
+            Text(
+                text = "Total dibayar tidak boleh melebihi saldo toko saat ini (${RupiahFormatter.format(currentBalance ?: 0L)}).",
+                color = Red,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         unitPrice?.let {
             Text(
                 stringResource(R.string.restock_unit_price, RupiahFormatter.format(it)),
@@ -166,7 +181,7 @@ internal fun RestockScreen(
         Primary(
             stringResource(R.string.screen_copy_075),
             { save(productId, supplierId, quantity, total, note) },
-            !saving && productId.isNotBlank() && supplierId.isNotBlank() && quantity > 0 && total >= 0,
+            !saving && productId.isNotBlank() && supplierId.isNotBlank() && quantity > 0 && total >= 0 && !exceedsBalance,
         )
         Secondary(stringResource(R.string.screen_copy_043), back)
     }

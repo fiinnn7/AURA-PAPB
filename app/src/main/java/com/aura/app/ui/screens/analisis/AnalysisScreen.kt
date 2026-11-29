@@ -57,9 +57,7 @@ internal fun AnalysisScreen(
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(Unit) {
-        if (uiState.overview is AnalisisDataState.Loading) {
-            onRefresh()
-        }
+        onRefresh()
     }
 
     Page(modifier = modifier) {

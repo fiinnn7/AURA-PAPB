@@ -3,12 +3,15 @@ package com.aura.app.ui.screens.barang
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -98,146 +101,175 @@ internal fun ProductFormScreen(
     }
 
     Page(modifier = modifier) {
-        Text(
-            if (entity == null) stringResource(R.string.katalog_add_title) else stringResource(R.string.katalog_edit_title),
-            style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
-        )
-        Text(stringResource(R.string.katalog_form_note))
-        OutlinedTextField(sku, { sku = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_056)) }, singleLine = true)
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_057)) }, singleLine = true)
-        Column {
-            Text(stringResource(R.string.screen_copy_059))
-            AuraRedButton(onClick = { unitMenuOpen = true }) {
-                Text(unit)
-            }
-            DropdownMenu(expanded = unitMenuOpen, onDismissRequest = { unitMenuOpen = false }) {
-                listOf("pcs", "gram", "ml", "kg", "liter", "pack", "dus").forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option) },
-                        onClick = { unit = option; unitMenuOpen = false },
-                    )
-                }
-            }
-        }
-        OutlinedTextField(sell, { sell = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_060)) })
-        OutlinedTextField(minimum, { minimum = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_063)) })
-
-        Text(stringResource(R.string.katalog_categories))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            categories.forEach { category ->
-                val selected = category.id in selectedCategoryIds.split(',').filter(String::isNotBlank)
-                FilterChip(
-                    selected = selected,
-                    onClick = {
-                        val ids = selectedCategoryIds.split(',').filter(String::isNotBlank).toMutableSet()
-                        if (selected) ids.remove(category.id) else ids.add(category.id)
-                        selectedCategoryIds = ids.joinToString(",")
-                    },
-                    label = { Text(category.nama) },
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (entity == null) stringResource(R.string.katalog_add_title) else stringResource(R.string.katalog_edit_title),
+                    style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
                 )
+                Text(stringResource(R.string.katalog_form_note))
             }
-        }
-        OutlinedTextField(
-            value = categoryName,
-            onValueChange = { categoryName = it },
-            modifier = Modifier.fillMaxWidth().onFocusChanged { categoryInputFocused = it.isFocused },
-            label = { Text(stringResource(R.string.katalog_category_name)) },
-            singleLine = true,
-        )
-        if (categoryInputFocused || categoryName.isNotBlank()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AuraRedButton(
-                    onClick = {
-                        val requestedName = categoryName.trim()
-                        categoryIdsBeforeCreate = categories.map { it.id }.toSet()
-                        pendingCategoryName = requestedName
-                        onCreateCategory(requestedName)
-                    },
-                    enabled = categoryName.isNotBlank(),
-                ) {
-                    Text(stringResource(R.string.katalog_create_category))
-                }
-                TextButton(onClick = { categoryName = ""; pendingCategoryName = null }) {
-                    Text(stringResource(R.string.screen_copy_043))
-                }
-            }
-        }
-        TextButton(onClick = onManageCategories) { Text(stringResource(R.string.katalog_manage_categories)) }
 
-        if (entity == null) {
-            OutlinedTextField(initialStock, { initialStock = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_062)) })
-            OutlinedTextField(
-                initialPurchasePrice,
-                { initialPurchasePrice = it.filter(Char::isDigit) },
-                Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.katalog_initial_purchase_price)) },
-            )
-            if (initialPurchasePrice.isNotBlank()) {
-                Column {
-                    Text(stringResource(R.string.katalog_initial_supplier))
-                    Button(onClick = { supplierMenuOpen = true }) {
-                        Text(suppliers.firstOrNull { it.id == selectedSupplierId }?.nama ?: stringResource(R.string.katalog_select_supplier))
-                    }
-                    DropdownMenu(expanded = supplierMenuOpen, onDismissRequest = { supplierMenuOpen = false }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(sku, { sku = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_056)) }, singleLine = true)
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_057)) }, singleLine = true)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.screen_copy_059))
+                AuraRedButton(onClick = { unitMenuOpen = true }) {
+                    Text(unit)
+                }
+                DropdownMenu(expanded = unitMenuOpen, onDismissRequest = { unitMenuOpen = false }) {
+                    listOf("pcs", "gram", "ml", "kg", "liter", "pack", "dus").forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.katalog_no_supplier)) },
-                            onClick = { selectedSupplierId = null; supplierMenuOpen = false },
+                            text = { Text(option) },
+                            onClick = { unit = option; unitMenuOpen = false },
                         )
-                        suppliers.filter { it.status.name == "AKTIF" }.forEach { supplier ->
-                            DropdownMenuItem(
-                                text = { Text(supplier.nama) },
-                                onClick = { selectedSupplierId = supplier.id; supplierMenuOpen = false },
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(sell, { sell = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_060)) })
+                OutlinedTextField(minimum, { minimum = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_063)) })
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.katalog_categories))
+                if (categories.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        categories.forEach { category ->
+                            val selected = category.id in selectedCategoryIds.split(',').filter(String::isNotBlank)
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    val ids = selectedCategoryIds.split(',').filter(String::isNotBlank).toMutableSet()
+                                    if (selected) ids.remove(category.id) else ids.add(category.id)
+                                    selectedCategoryIds = ids.joinToString(",")
+                                },
+                                label = { Text(category.nama, maxLines = 1) },
                             )
                         }
                     }
-                    val purchasePrice = initialPurchasePrice.toLongOrNull() ?: 0L
-                    if (sell.toLongOrNull()?.let { it < purchasePrice } == true) {
-                        Text(stringResource(R.string.katalog_price_warning), color = Red)
+                }
+                OutlinedTextField(
+                    value = categoryName,
+                    onValueChange = { categoryName = it },
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { categoryInputFocused = it.isFocused },
+                    label = { Text(stringResource(R.string.katalog_category_name)) },
+                    singleLine = true,
+                )
+                if (categoryInputFocused || categoryName.isNotBlank()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AuraRedButton(
+                            onClick = {
+                                val requestedName = categoryName.trim()
+                                categoryIdsBeforeCreate = categories.map { it.id }.toSet()
+                                pendingCategoryName = requestedName
+                                onCreateCategory(requestedName)
+                            },
+                            enabled = categoryName.isNotBlank(),
+                        ) {
+                            Text(stringResource(R.string.katalog_create_category))
+                        }
+                        TextButton(onClick = { categoryName = ""; pendingCategoryName = null }) {
+                            Text(stringResource(R.string.screen_copy_043))
+                        }
                     }
                 }
+                TextButton(onClick = onManageCategories) { Text(stringResource(R.string.katalog_manage_categories)) }
             }
-        } else {
-            Text(stringResource(R.string.katalog_stock_edit_hint))
-        }
 
-        Text(stringResource(R.string.katalog_photo))
-        ServerFileImage(
-            fileId = photoFileId,
-            bytes = photoFileId?.let(fileBytes::get),
-            gagalDimuat = photoFileId in failedFileIds,
-            onLoad = onLoadFile,
-            modifier = Modifier.fillMaxWidth().height(160.dp).padding(vertical = 8.dp),
-            contentDescription = name,
-        )
-        Button(onClick = { photoPicker.launch("image/*") }, enabled = !uploadingPhoto) {
-            Text(if (uploadingPhoto) stringResource(R.string.katalog_uploading_photo) else stringResource(R.string.katalog_choose_photo))
-        }
+            if (entity == null) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(initialStock, { initialStock = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.screen_copy_062)) })
+                    OutlinedTextField(
+                        initialPurchasePrice,
+                        { initialPurchasePrice = it.filter(Char::isDigit) },
+                        Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.katalog_initial_purchase_price)) },
+                    )
+                    if (initialPurchasePrice.isNotBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(stringResource(R.string.katalog_initial_supplier))
+                            Button(onClick = { supplierMenuOpen = true }) {
+                                Text(suppliers.firstOrNull { it.id == selectedSupplierId }?.nama ?: stringResource(R.string.katalog_select_supplier))
+                            }
+                            DropdownMenu(expanded = supplierMenuOpen, onDismissRequest = { supplierMenuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.katalog_no_supplier)) },
+                                    onClick = { selectedSupplierId = null; supplierMenuOpen = false },
+                                )
+                                suppliers.filter { it.status.name == "AKTIF" }.forEach { supplier ->
+                                    DropdownMenuItem(
+                                        text = { Text(supplier.nama) },
+                                        onClick = { selectedSupplierId = supplier.id; supplierMenuOpen = false },
+                                    )
+                                }
+                            }
+                            val purchasePrice = initialPurchasePrice.toLongOrNull() ?: 0L
+                            if (sell.toLongOrNull()?.let { it < purchasePrice } == true) {
+                                Text(stringResource(R.string.katalog_price_warning), color = Red)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text(stringResource(R.string.katalog_stock_edit_hint))
+            }
 
-        AuraRedButton(
-            onClick = {
-                val categoriesSelected = selectedCategoryIds.split(',').filter(String::isNotBlank)
-                save(
-                    DataBarang(
-                        nama = name.trim(),
-                        satuan = unit,
-                        sku = sku.trim().takeIf(String::isNotEmpty),
-                        hargaJual = sell.toLongOrNull() ?: 0,
-                        stokMinimum = minimum.toIntOrNull() ?: 0,
-                        stokAwal = if (entity == null) initialStock.toIntOrNull() ?: 0 else 0,
-                        fotoFileId = photoFileId,
-                        kategoriIds = categoriesSelected,
-                        hargaBeliAwal = if (entity == null) initialPurchasePrice.toLongOrNull() else null,
-                        supplierId = if (entity == null) selectedSupplierId else null,
-                    ),
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.katalog_photo))
+                ServerFileImage(
+                    fileId = photoFileId,
+                    bytes = photoFileId?.let(fileBytes::get),
+                    gagalDimuat = photoFileId in failedFileIds,
+                    onLoad = onLoadFile,
+                    modifier = Modifier.fillMaxWidth().height(160.dp).padding(vertical = 4.dp),
+                    contentDescription = name,
                 )
-            },
-            enabled = name.isNotBlank() && (sell.toLongOrNull() ?: -1) >= 0 &&
-                (minimum.toIntOrNull() ?: -1) >= 0 &&
-                (entity != null || (initialStock.toIntOrNull() ?: -1) >= 0) && !saving && !uploadingPhoto,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (saving) stringResource(R.string.katalog_saving) else stringResource(R.string.screen_copy_064))
+                Button(onClick = { photoPicker.launch("image/*") }, enabled = !uploadingPhoto) {
+                    Text(if (uploadingPhoto) stringResource(R.string.katalog_uploading_photo) else stringResource(R.string.katalog_choose_photo))
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AuraRedButton(
+                    onClick = {
+                        val categoriesSelected = selectedCategoryIds.split(',').filter(String::isNotBlank)
+                        save(
+                            DataBarang(
+                                nama = name.trim(),
+                                satuan = unit,
+                                sku = sku.trim().takeIf(String::isNotEmpty),
+                                hargaJual = sell.toLongOrNull() ?: 0,
+                                stokMinimum = minimum.toIntOrNull() ?: 0,
+                                stokAwal = if (entity == null) initialStock.toIntOrNull() ?: 0 else 0,
+                                fotoFileId = photoFileId,
+                                kategoriIds = categoriesSelected,
+                                hargaBeliAwal = if (entity == null) initialPurchasePrice.toLongOrNull() else null,
+                                supplierId = if (entity == null) selectedSupplierId else null,
+                            ),
+                        )
+                    },
+                    enabled = name.isNotBlank() && (sell.toLongOrNull() ?: -1) >= 0 &&
+                        (minimum.toIntOrNull() ?: -1) >= 0 &&
+                        (entity != null || (initialStock.toIntOrNull() ?: -1) >= 0) && !saving && !uploadingPhoto,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (saving) stringResource(R.string.katalog_saving) else stringResource(R.string.screen_copy_064))
+                }
+                TextButton(onClick = back, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.screen_copy_043)) }
+            }
         }
-        TextButton(onClick = back, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.screen_copy_043)) }
     }
 }
